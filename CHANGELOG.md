@@ -1,6 +1,7 @@
 ## [3.2.1] - 2026-11-30
 
 - Fix: Replicon export via the API created non-billable entries. zedd now queries Replicon per task whether it is billable (as the Replicon UI does) and sends is-billable and the project's billing rate accordingly. Exporting an already exported week again corrects its entries.
+- Feature: Replicon export reopens already approved timesheets too, writes the time and submits them again; before, the export stopped with an error
 
 ## [3.2.0] - 2026-11-19
 
