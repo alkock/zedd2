@@ -169,6 +169,8 @@ async function getTimesheetForDay(
 // Replicon requires a comment to submit a reopened timesheet again; kept generic on purpose
 const ADJUSTMENT_COMMENT = 'Adjustment of hours'
 const COMMENT_REQUIRED = /comment is required/i
+const SERVER_ERROR = /\(HTTP 5\d\d\)/
+const SUBMIT_RETRY_DELAYS_MS = [2_000, 5_000, 10_000]
 
 async function reopen(api: RepliconApi, timesheet: Timesheet) {
   await api.request('TimesheetApprovalService1.svc/Reopen', {
@@ -358,12 +360,34 @@ async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet, r
       comments,
       changeReason: comments,
     })
-  try {
-    await submit2(comments)
-  } catch (e) {
-    // a timesheet that was submitted before (e.g. reopened by hand) needs a comment to be submitted
-    if (comments || !COMMENT_REQUIRED.test(String(e))) throw e
-    await submit2(ADJUSTMENT_COMMENT)
+  const submitWithComment = async () => {
+    try {
+      await submit2(comments)
+    } catch (e) {
+      // a timesheet that was submitted before (e.g. reopened by hand) needs a comment to be submitted
+      if (comments || !COMMENT_REQUIRED.test(String(e))) throw e
+      await submit2(ADJUSTMENT_COMMENT)
+    }
+  }
+  const isSubmitted = async () => {
+    const { statusUri } = await getTimesheetForDay(api, userUri, days[0])
+    return (
+      !!statusUri &&
+      (TIMESHEET_STATUS_WAITING.test(statusUri) || TIMESHEET_STATUS_APPROVED.test(statusUri))
+    )
+  }
+  // Replicon sometimes fails with an internal server error while it still processes the changes
+  // (e.g. "unable to process auto-submittal"); wait, and retry unless the timesheet got submitted
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await submitWithComment()
+      return
+    } catch (e) {
+      if (attempt >= SUBMIT_RETRY_DELAYS_MS.length || !SERVER_ERROR.test(String(e))) throw e
+      console.warn('Submitting the timesheet ' + timesheet.uri + ' failed, retrying', e)
+      await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_DELAYS_MS[attempt]))
+      if (await isSubmitted().catch(() => false)) return
+    }
   }
 }
 
