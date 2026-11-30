@@ -277,8 +277,8 @@ async function getTaskBillability(
     'TimesheetService1.svc/GetAllowedBillableAndBillingRateCombinationsForTimeAllocation',
     { page: 1, pageSize: 201, timesheetUri, projectUri, taskUri, textSearch: null },
   )
-  const uris = (Array.isArray(allowed) ? allowed : []).filter((u) => typeof u === 'string')
-  const billable = uris.some((u) => u.endsWith(BILLABLE_WITH_RATES))
+  // match the type URI wherever it is in the result, whether as a plain string or inside an object
+  const billable = JSON.stringify(allowed ?? null).includes(BILLABLE_WITH_RATES)
   return { billable, rateUri: billable ? PROJECT_RATE : undefined }
 }
 
@@ -288,7 +288,7 @@ const entryKey = (
   minutes: number,
   comment = '',
   activityUri = '',
-  billable: boolean | string = false,
+  billable = false,
 ) => JSON.stringify([day, taskUri, minutes, comment, activityUri, billable])
 
 function isUnchanged(
