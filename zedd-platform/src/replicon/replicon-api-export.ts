@@ -170,7 +170,7 @@ async function reopen(api: RepliconApi, timesheet: Timesheet) {
   await api.request('TimesheetApprovalService1.svc/Reopen', {
     timesheetUri: timesheet.uri,
     unitOfWorkId: randomUUID(),
-    comments: 'Reopened by zedd to export time',
+    comments: 'Adjustment of hours',
   })
 }
 
