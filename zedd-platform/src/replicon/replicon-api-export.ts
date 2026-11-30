@@ -166,11 +166,14 @@ async function getTimesheetForDay(
   }
 }
 
+// Replicon requires a comment to submit a reopened timesheet again; kept generic on purpose
+const ADJUSTMENT_COMMENT = 'Adjustment of hours'
+
 async function reopen(api: RepliconApi, timesheet: Timesheet) {
   await api.request('TimesheetApprovalService1.svc/Reopen', {
     timesheetUri: timesheet.uri,
     unitOfWorkId: randomUUID(),
-    comments: 'Adjustment of hours',
+    comments: ADJUSTMENT_COMMENT,
   })
 }
 
@@ -328,7 +331,8 @@ function isUnchanged(
 const deleteTimeEntry = (api: RepliconApi, timeEntryUri: string) =>
   api.request('TimeEntryService3.svc/DeleteTimeEntry', { timeEntryUri })
 
-async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet) {
+async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet, resubmit = false) {
+  const comments = resubmit ? ADJUSTMENT_COMMENT : ''
   const days = [...timesheet.days].sort()
   const entries = await getTimeEntries(
     api,
@@ -342,15 +346,15 @@ async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet) {
       .request('TimeEntryRevisionGroupApprovalService1.svc/Submit', {
         timeEntryRevisionGroupUri,
         unitOfWorkId: randomUUID(),
-        comments: '',
+        comments,
       })
       .catch((e) => console.warn('Could not submit revision group', e))
   }
   await api.request('TimesheetApprovalService1.svc/Submit2', {
     timesheetUri: timesheet.uri,
     unitOfWorkId: randomUUID(),
-    comments: '',
-    changeReason: '',
+    comments,
+    changeReason: comments,
   })
 }
 
@@ -462,7 +466,7 @@ export async function exportViaApi(
       }
       if (submitted) {
         // the old entries are still there, so leave the timesheet submitted as it was
-        await submit(api, userUri, timesheet).catch((e2) =>
+        await submit(api, userUri, timesheet, true).catch((e2) =>
           console.error('Could not submit the reopened timesheet ' + timesheet.uri + ' again', e2),
         )
       }
@@ -473,7 +477,7 @@ export async function exportViaApi(
       await deleteTimeEntry(api, entry.uri!)
     }
     if (submitNow || submitted) {
-      await submit(api, userUri, timesheet)
+      await submit(api, userUri, timesheet, submitted)
     }
   }
 }
