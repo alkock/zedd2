@@ -168,6 +168,7 @@ async function getTimesheetForDay(
 
 // Replicon requires a comment to submit a reopened timesheet again; kept generic on purpose
 const ADJUSTMENT_COMMENT = 'Adjustment of hours'
+const COMMENT_REQUIRED = /comment is required/i
 
 async function reopen(api: RepliconApi, timesheet: Timesheet) {
   await api.request('TimesheetApprovalService1.svc/Reopen', {
@@ -350,12 +351,20 @@ async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet, r
       })
       .catch((e) => console.warn('Could not submit revision group', e))
   }
-  await api.request('TimesheetApprovalService1.svc/Submit2', {
-    timesheetUri: timesheet.uri,
-    unitOfWorkId: randomUUID(),
-    comments,
-    changeReason: comments,
-  })
+  const submit2 = (comments: string) =>
+    api.request('TimesheetApprovalService1.svc/Submit2', {
+      timesheetUri: timesheet.uri,
+      unitOfWorkId: randomUUID(),
+      comments,
+      changeReason: comments,
+    })
+  try {
+    await submit2(comments)
+  } catch (e) {
+    // a timesheet that was submitted before (e.g. reopened by hand) needs a comment to be submitted
+    if (comments || !COMMENT_REQUIRED.test(String(e))) throw e
+    await submit2(ADJUSTMENT_COMMENT)
+  }
 }
 
 export async function exportViaApi(
