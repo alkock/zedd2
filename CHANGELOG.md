@@ -1,11 +1,11 @@
 ## [3.2.1] - 2026-11-30
 
-- Fix: Replicon export via the API created non-billable entries; entries are billable with the project's billing rate again, as with the former UI automation. Exporting an already exported week again corrects its entries.
+- Fix: Replicon export via the API created non-billable entries. zedd now queries Replicon per task whether it is billable (as the Replicon UI does) and sends is-billable and the project's billing rate accordingly. Exporting an already exported week again corrects its entries.
 
 ## [3.2.0] - 2026-11-19
 
 - Feature: Replicon export via the Replicon API instead of UI automation: creates, updates and skips entries, deletes stale entries in the exported range, takes over the work location and writes comments
-- Feature: Replicon and OTT now run in Microsoft Edge via Playwright instead of Chrome via Puppeteer. Edge signs in with the Microsoft work account of the device. Edge runs in a separate background process.
+- Feature: Replicon and1 OTT now run in Microsoft Edge via Playwright instead of Chrome via Puppeteer. Edge signs in with the Microsoft work account of the device. Edge runs in a separate background process.
 - Feature: zedd uses its own persistent Edge profile, so the login is kept between imports/exports; it can be reset in the settings
 - Fix: tray icon was too large, without padding and blurry in the macOS menu bar, and hardly visible in a light menu bar (#75)
 - Fix: minimize/maximize/close buttons in the title bar were empty on macOS
