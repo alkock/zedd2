@@ -77,6 +77,15 @@ function timeEntryParameters(
       value: { uri: work.taskActivityUri },
     })
   }
+  // the Replicon UI marks project time as billable with the project's rate; PutTimeEntry doesn't,
+  // so without this the entries end up non-billable
+  customMetadata.push(
+    { keyUri: 'urn:replicon:time-entry-metadata-key:is-billable', value: { bool: true } },
+    {
+      keyUri: 'urn:replicon:time-entry-metadata-key:billing-rate',
+      value: { uri: 'urn:replicon:project-specific-billing-rate' },
+    },
+  )
   if (work.comment) {
     customMetadata.push({
       keyUri: 'urn:replicon:time-entry-metadata-key:comments',
@@ -219,7 +228,10 @@ interface TimeEntry {
   entryDate?: RepliconDate
   revisionGroupUri?: string
   extensionFieldValues?: ExtensionFieldValue[]
-  customMetadata?: { keyUri?: string; value?: { uri?: string; text?: string } | null }[]
+  customMetadata?: {
+    keyUri?: string
+    value?: { uri?: string; text?: string; bool?: boolean } | null
+  }[]
   interval?: { hours?: { hours?: number; minutes?: number } | null } | null
 }
 
@@ -241,8 +253,14 @@ const metadata = (entry: TimeEntry, key: string) =>
   entry.customMetadata?.find((m) => m.keyUri === 'urn:replicon:time-entry-metadata-key:' + key)
     ?.value
 
-const entryKey = (day: string, taskUri = '', minutes: number, comment = '', activityUri = '') =>
-  JSON.stringify([day, taskUri, minutes, comment, activityUri])
+const entryKey = (
+  day: string,
+  taskUri = '',
+  minutes: number,
+  comment = '',
+  activityUri = '',
+  billable = false,
+) => JSON.stringify([day, taskUri, minutes, comment, activityUri, billable])
 
 function isUnchanged(
   tenant: string,
@@ -257,6 +275,7 @@ function isUnchanged(
       (e.interval?.hours?.hours ?? NaN) * 60 + (e.interval?.hours?.minutes ?? 0),
       metadata(e, 'comments')?.text,
       metadata(e, 'activity')?.uri,
+      metadata(e, 'is-billable')?.bool === true,
     ),
   )
   const newKeys = timesheet.days.flatMap((day) =>
@@ -269,6 +288,7 @@ function isUnchanged(
           Math.round(w.hours * 60),
           w.comment || '',
           w.taskActivityUri,
+          true,
         ),
       ),
   )

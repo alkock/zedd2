@@ -1,3 +1,7 @@
+## [3.2.1] - 2026-11-30
+
+- Fix: Replicon export via the API created non-billable entries; entries are billable with the project's billing rate again, as with the former UI automation. Exporting an already exported week again corrects its entries.
+
 ## [3.2.0] - 2026-11-19
 
 - Feature: Replicon export via the Replicon API instead of UI automation: creates, updates and skips entries, deletes stale entries in the exported range, takes over the work location and writes comments
