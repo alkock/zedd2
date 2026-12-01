@@ -3,6 +3,7 @@ import { addDays, format, parseISO } from 'date-fns'
 import { PlatformExportFormat } from '../model'
 import { WorkEntry } from '../model/work-entry.model'
 import { RepliconApi } from './replicon-api'
+import { debugLog, DEBUG_LOG_FILE } from './debug-log'
 
 const USER_URI = /urn:replicon-tenant:[^:"]+:user:[0-9]+/
 const TIME_ENTRY_URI = /urn:replicon-tenant:[^:"]+:time-entry:[0-9a-zA-Z-]+/
@@ -239,6 +240,7 @@ interface TimeEntry {
   uri?: string
   entryDate?: RepliconDate
   extensionFieldValues?: ExtensionFieldValue[]
+  revisionGroupUri?: string
   customMetadata?: {
     keyUri?: string
     value?: { uri?: string; text?: string; bool?: boolean } | null
@@ -383,6 +385,7 @@ export async function exportViaApi(
   data: PlatformExportFormat,
   submitTimesheets: boolean,
 ): Promise<void> {
+  debugLog('######## EXPORT START, log file', DEBUG_LOG_FILE, 'days', Object.keys(data))
   const tenant = /urn:replicon-tenant:([^:]+):/.exec(currentTimesheetUri)![1]
   const userUri = await getTimesheetOwner(api, currentTimesheetUri)
 
@@ -438,8 +441,44 @@ export async function exportViaApi(
   for (const timesheet of timesheets) {
     const entries = await getProjectTimeEntries(api, userUri, timesheet.days)
     oldEntries.set(timesheet, entries)
-    if (isUnchanged(tenant, timesheet, entries, data, billabilityOf)) {
+    const isSame = isUnchanged(tenant, timesheet, entries, data, billabilityOf)
+    if (isSame) {
       unchanged.add(timesheet)
+    }
+    debugLog(
+      '== TIMESHEET',
+      timesheet.uri,
+      timesheet.start,
+      '-',
+      timesheet.end,
+      'status',
+      timesheet.statusUri,
+      'unchanged',
+      isSame,
+    )
+    for (const e of entries) {
+      const group = e.revisionGroupUri
+        ? await api
+            .request(
+              'TimeEntryRevisionGroupApprovalService1.svc/GetTimeEntryRevisionGroupApprovalSummary',
+              {
+                timeEntryRevisionGroupUri: e.revisionGroupUri,
+              },
+            )
+            .catch((err) => 'could not read: ' + String(err).slice(0, 300))
+        : 'no revision group'
+      debugLog(
+        '   OLD ENTRY',
+        e.entryDate ? fromRepliconDate(e.entryDate) : '?',
+        metadata(e, 'task')?.uri,
+        `${e.interval?.hours?.hours ?? 0}h${e.interval?.hours?.minutes ?? 0}m`,
+        'billable',
+        metadata(e, 'is-billable')?.bool,
+        e.uri,
+        'group',
+        e.revisionGroupUri,
+        group,
+      )
     }
   }
 
@@ -453,12 +492,18 @@ export async function exportViaApi(
     const submitted = approved || waiting
     const submitNow = submitTimesheets && periodOver && !submitted
 
+    debugLog('== EXPORT', timesheet.uri, { approved, waiting, periodOver, submitted, submitNow })
     if (unchanged.has(timesheet)) {
+      debugLog('   unchanged, submit:', submitNow)
       if (submitNow) await submit(api, userUri, timesheet)
       continue
     }
 
-    if (submitted) await reopen(api, timesheet)
+    if (submitted) {
+      debugLog('   STEP reopen')
+      await reopen(api, timesheet)
+    }
+    debugLog('   STEP write new entries')
 
     const newEntries: string[] = []
     try {
@@ -480,6 +525,7 @@ export async function exportViaApi(
         }
       }
     } catch (e) {
+      debugLog('   FAILED writing, undoing', newEntries.length, 'new entries', e)
       for (const uri of newEntries) {
         await deleteTimeEntry(api, uri).catch((e2) => console.error('Could not undo ' + uri, e2))
       }
@@ -492,11 +538,17 @@ export async function exportViaApi(
       throw e
     }
 
+    debugLog('   STEP delete', oldEntries.get(timesheet)!.length, 'old entries')
     for (const entry of oldEntries.get(timesheet)!) {
-      await deleteTimeEntry(api, entry.uri!)
+      await deleteTimeEntry(api, entry.uri!).catch((e) => {
+        debugLog('   FAILED deleting old entry', entry.uri, e)
+        throw e
+      })
     }
+    debugLog('   STEP submit:', submitNow || submitted, 'resubmit:', submitted)
     if (submitNow || submitted) {
       await submit(api, userUri, timesheet, submitted)
     }
+    debugLog('   DONE', timesheet.uri)
   }
 }

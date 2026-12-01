@@ -1,4 +1,5 @@
 import { Page } from 'playwright-core'
+import { debugLog } from './debug-log'
 
 export class RepliconApi {
   public constructor(private readonly page: Page) {}
@@ -21,6 +22,7 @@ export class RepliconApi {
    * @param body - the parameters of the operation, sent as JSON
    */
   public async request<T = any>(operation: string, body: unknown): Promise<T> {
+    debugLog('->', operation, JSON.stringify(body).slice(0, 3000))
     const result = await this.page.evaluate(
       async ({ url, body }) => {
         const response = await fetch(url, {
@@ -41,6 +43,15 @@ export class RepliconApi {
       { url: this.servicesRoot + operation, body },
     )
     console.log('[Replicon API]', operation, result.status)
+    debugLog(
+      '<-',
+      operation,
+      result.status,
+      (result.error != null
+        ? 'ERROR ' + JSON.stringify(result.error)
+        : (JSON.stringify(result.data) ?? '')
+      ).slice(0, 3000),
+    )
     if (result.status !== 200 || (result.error !== undefined && result.error !== null)) {
       const details =
         result.error !== undefined && result.error !== null
