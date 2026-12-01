@@ -238,7 +238,6 @@ async function getTimeEntries(api: RepliconApi, userUri: string, start: string, 
 interface TimeEntry {
   uri?: string
   entryDate?: RepliconDate
-  revisionGroupUri?: string
   extensionFieldValues?: ExtensionFieldValue[]
   customMetadata?: {
     keyUri?: string
@@ -337,22 +336,9 @@ const deleteTimeEntry = (api: RepliconApi, timeEntryUri: string) =>
 async function submit(api: RepliconApi, userUri: string, timesheet: Timesheet, resubmit = false) {
   const comments = resubmit ? ADJUSTMENT_COMMENT : ''
   const days = [...timesheet.days].sort()
-  const entries = await getTimeEntries(
-    api,
-    userUri,
-    timesheet.start ?? days[0],
-    timesheet.end ?? days[days.length - 1],
-  )
-  const revisionGroups = new Set(entries.map((e) => e.revisionGroupUri).filter(Boolean))
-  for (const timeEntryRevisionGroupUri of revisionGroups) {
-    await api
-      .request('TimeEntryRevisionGroupApprovalService1.svc/Submit', {
-        timeEntryRevisionGroupUri,
-        unitOfWorkId: randomUUID(),
-        comments,
-      })
-      .catch((e) => console.warn('Could not submit revision group', e))
-  }
+  // Only the timesheet is submitted, like the Replicon UI does. Submitting its time entry revision
+  // groups (rows) as well locked them: users can't open them again, so the rows couldn't be
+  // changed or deleted in Replicon anymore.
   const submit2 = (comments: string) =>
     api.request('TimesheetApprovalService1.svc/Submit2', {
       timesheetUri: timesheet.uri,
