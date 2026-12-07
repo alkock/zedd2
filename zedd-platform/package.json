@@ -7,6 +7,7 @@
     "test:ott-import": "ts-node --compiler-options '{\"module\":\"CommonJS\"}' test/ott-import.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc",
+    "lint": "eslint src test",
     "watch": "tsc --watch",
     "prettier": "prettier --write 'src/**/*.{ts,tsx,js,d.ts,json}'"
   },
@@ -36,6 +37,12 @@
     "ws": "^8.21.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^16.5.0",
     "prettier": "^3.9.6"
   }
 }

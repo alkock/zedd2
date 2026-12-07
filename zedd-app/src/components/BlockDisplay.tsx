@@ -127,20 +127,18 @@ export const BlockDisplay = observer(
         onClick={blockClickHandler}
         onContextMenu={(e) => onContextMenu(e, slice)}
       >
-        {true && (
-          <div
-            style={{
-              position: 'absolute',
-              right: 0,
-              bottom: 0,
-              paddingRight: 2,
-              fontSize: '80%',
-              color: slice.task.getColor().set('hsl.s', 1).set('hsl.l', 0.38).css(),
-            }}
-          >
-            {format(slice.start, 'HH:mm')} - {format(slice.end, 'HH:mm')}
-          </div>
-        )}
+        <div
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            paddingRight: 2,
+            fontSize: '80%',
+            color: slice.task.getColor().set('hsl.s', 1).set('hsl.l', 0.38).css(),
+          }}
+        >
+          {format(slice.start, 'HH:mm')} - {format(slice.end, 'HH:mm')}
+        </div>
         {!task && (
           <span title='Task is unset/invalid' style={{ cursor: 'help' }}>
             ⚠️

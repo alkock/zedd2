@@ -269,5 +269,5 @@ export function getActivityPercentage(activityName: string | undefined): number 
  * @returns true, iff not 100% booking time, false otherwise
  */
 export function isActivityWithDeviatingFactor(activityName: string | undefined): boolean {
-  return getActivityPercentage(activityName) != 1.0
+  return getActivityPercentage(activityName) !== 1.0
 }

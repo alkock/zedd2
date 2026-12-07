@@ -89,7 +89,7 @@ export class OTTIntegration extends PlatformIntegration {
     const workLogData = await this.getWorkLogData(magicToken(user.login), currentMonthDatePath)
 
     const tasks = this.mapWorkLogDataToTasks(workLogData)
-    notifyTasks && notifyTasks(tasks)
+    notifyTasks?.(tasks)
     return tasks
   }
 

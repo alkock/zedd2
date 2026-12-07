@@ -6,7 +6,7 @@ import { ElementHandle } from 'playwright-core'
 import { RepliconApi } from './replicon-api'
 import { exportViaApi } from './replicon-api-export'
 
-const TIMESHEET_URI = /urn:replicon-tenant:[^:"\/]+:timesheet:[0-9a-zA-Z-]+/
+const TIMESHEET_URI = /urn:replicon-tenant:[^:"/]+:timesheet:[0-9a-zA-Z-]+/
 const LOGIN_TIMEOUT_MS = 5 * 60_000
 
 export class RepliconIntegration extends PlatformIntegration {
@@ -24,7 +24,7 @@ export class RepliconIntegration extends PlatformIntegration {
     const projects = await this.fetchProjects(currentTimesheetUri)
     const tasks = await this.getTasksFromJson(projects, currentTimesheetUri!)
 
-    notifyTasks && notifyTasks(tasks)
+    notifyTasks?.(tasks)
     await this.quitBrowser()
     return tasks
   }
@@ -60,8 +60,8 @@ export class RepliconIntegration extends PlatformIntegration {
 
     const [addRowNode] = await $x(this.page, "//a[contains(., '+ Add Row')]")
     const [activitySelectNode] = await $x(this.page, "//a[contains(., 'Select an Activity')]")
-    let addRow = addRowNode as unknown as ElementHandle<Element>
-    let activitySelect = activitySelectNode as unknown as ElementHandle<Element>
+    const addRow = addRowNode as unknown as ElementHandle<Element>
+    const activitySelect = activitySelectNode as unknown as ElementHandle<Element>
 
     if (addRow && !activitySelect) {
       await addRow?.click()
@@ -91,7 +91,7 @@ export class RepliconIntegration extends PlatformIntegration {
           }
         })
       })
-      notifyTaskActivities && notifyTaskActivities(taskActivities)
+      notifyTaskActivities?.(taskActivities)
       return taskActivities
     }
     throw new Error('No task activities found')

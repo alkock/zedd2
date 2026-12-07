@@ -197,7 +197,7 @@ export class PlatformState {
       } else {
         this.platformIntegration = this.integrationMap[toImport]
         const importedTasks = await this.importPlatformTasks(this.platformIntegration, (tasks) => {
-          infoNotify && infoNotify('Imported ' + tasks.length + ' tasks from ' + toImport + '.')
+          infoNotify?.('Imported ' + tasks.length + ' tasks from ' + toImport + '.')
         })
         const otherTasks = this._tasks.filter((task) => task.typ !== toImport)
         this._tasks = [...otherTasks, ...importedTasks]
@@ -227,8 +227,7 @@ export class PlatformState {
 
     this._taskActivities = await this.integrationMap['REPLICON'].importTaskActivities(
       (taskActivities) => {
-        infoNotify &&
-          infoNotify('Imported ' + taskActivities.length + ' task activities from REPLICON.')
+        infoNotify?.('Imported ' + taskActivities.length + ' task activities from REPLICON.')
       },
     )
     this.saveTaskActivitiesToFile(this._taskActivities)

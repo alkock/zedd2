@@ -475,7 +475,7 @@ async function setup() {
         currentWindow.setMinimumSize(64, 37)
         currentWindow.setMaximumSize(0, 37)
       }
-      currentWindow.isMaximized() && currentWindow.unmaximize()
+      if (currentWindow.isMaximized()) currentWindow.unmaximize()
       setBoundsSafe(currentWindow, {
         ...state.bounds.hover,
         height: vertical ? Math.max(150, state.bounds.hover.height) : 37,

@@ -457,7 +457,6 @@ async function exportToClarity(
     d(targetComments, rowInfo)
 
     if (!Object.values(targetComments).some((x) => x) && !rowInfo.hasComments) {
-      // don't need to do anything
       return
     }
     d("  comments aren't empty/empty, opening dialog")
@@ -474,10 +473,8 @@ async function exportToClarity(
       }),
     )
 
-    // delete all comments with a [XX] marker
     const [delComments, keepComments] = partition(comments, (c) => /\[.{2}\]/.test(c.content))
 
-    // we want to keep all comments for non-relevant days, so we copy those to targetComments
     const joinedCommentContents = delComments
       .map((c) => c.content.replace('\n', ' ').trim())
       .join(' ')
@@ -485,7 +482,6 @@ async function exportToClarity(
       d(commentFromClarity)
       const [_, day, comment] = commentFromClarity.match(/\[(.{2})\](.*)/)!
       if (targetComments[day.toUpperCase()] === undefined) {
-        // use old comment
         targetComments[day.toUpperCase()] = comment.trim()
       }
     }

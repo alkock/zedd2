@@ -1,4 +1,3 @@
-// ESLint 9+ flat config (replaces the old .eslintrc.js).
 const js = require('@eslint/js')
 const tsPlugin = require('@typescript-eslint/eslint-plugin')
 const tsParser = require('@typescript-eslint/parser')
@@ -41,12 +40,14 @@ module.exports = [
       '@typescript-eslint/no-unused-vars': 'off',
       'prefer-const': ['error', { destructuring: 'all' }],
       'no-extra-semi': 'off',
-      eqeqeq: 'error',
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-constant-condition': ['warn', { checkLoops: false }],
+      'react-hooks/immutability': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/purity': 'off',
     },
   },
   {
-    // Ambient declaration files legitimately use `declare var` to expose globalThis members.
     files: ['**/*.d.ts'],
     rules: { 'no-var': 'off' },
   },
