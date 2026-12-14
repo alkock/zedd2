@@ -147,6 +147,11 @@ async function setup() {
     ? await ZeddSettings.readFromFile(userConfigFile)
     : new ZeddSettings(userConfigFile)
 
+  platformState.onWorkLocations = (platform, locations) => {
+    config.addKnownWorkLocations(platform, locations)
+    config.saveToFile().catch((e) => console.error('Could not save the work locations', e))
+  }
+
   d('platformDir=' + platformDir)
   platformState.init()
   autorun(() => {
@@ -154,6 +159,7 @@ async function setup() {
     platformState.repliconLink = config.repliconLink
     platformState.repliconActivity = config.repliconActivity
     platformState.chromeHeadless = config.chromeHeadless
+    platformState.defaultWorkLocation = config.defaultWorkLocation
     // untracked, so the import/export flags read in there don't re-trigger this autorun
     untracked(() => platformState.setIntegrationMap())
   })

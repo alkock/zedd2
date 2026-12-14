@@ -110,7 +110,7 @@ zedd opens Replicon and OTT in Microsoft Edge with its own Edge profile, so the 
 
 ### Replicon export
 
-zedd exports to Replicon via Replicon's web services and takes the work location of each day over from your latest Replicon entry of the previous 8 weeks. If there is none, the export stops with "No work location found". Then enter one entry with its work location by hand in Replicon and export again.
+zedd exports to Replicon via Replicon's web services. How it chooses the work location is explained in the settings under `Default Replicon work location`.
 
 ## Contributing 👨‍🔧
 

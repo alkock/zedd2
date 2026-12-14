@@ -1,5 +1,6 @@
 ## [Unreleased]
 
+- Feature: default work location per platform in the settings. zedd still takes the work location over from your Replicon/OTT entries and uses the default only if it finds none; before, the Replicon export stopped with "No work location found" and OTT always used Germany. You can choose from the work locations zedd found in your entries during earlier exports (OTT: also imports).
 - Fix: the explanation of the Edge profile in the settings is shown as text below the label instead of only on hover
 - Fix: the restore icon in the title bar was turned the wrong way; the maximize and restore icons are smaller
 - Fix: the export button showed the progress and check of the import instead of its own; it now shows a spinner while exporting and a check when the export succeeded

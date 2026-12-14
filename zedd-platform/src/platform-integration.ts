@@ -1,4 +1,4 @@
-import { PlatformExportFormat, Task } from './model'
+import { PlatformExportFormat, Task, WorkLocation } from './model'
 import { PlatformOptions } from './model/platform.options.model'
 import { checkPlatformUrl } from './utils'
 import { BrowserContext, chromium, LaunchOptions, Page } from 'playwright-core'
@@ -12,6 +12,8 @@ export abstract class PlatformIntegration {
   protected platformLink: string
   protected options: PlatformOptions
   private closeTimer?: ReturnType<typeof setTimeout>
+  /** The work locations found in the user's entries during the last import/export. */
+  protected workLocations: WorkLocation[] = []
 
   protected constructor(platformLink: string, options: PlatformOptions) {
     this.platformLink = platformLink
@@ -20,6 +22,7 @@ export abstract class PlatformIntegration {
 
   async init(headless = this.options.headless) {
     checkPlatformUrl(this.platformLink)
+    this.workLocations = []
     await this.quitBrowser()
     const context = await this.launchEdge(headless)
     this.context = context
@@ -98,6 +101,14 @@ export abstract class PlatformIntegration {
    * @param submitTimesheets - whether to submit the timesheet for approval afterwards
    */
   abstract exportTasks(data: PlatformExportFormat, submitTimesheets: boolean): Promise<void>
+
+  /**
+   * The work locations found in the user's entries during the last import/export, so the user
+   * can choose one of them as the default work location in the settings.
+   */
+  getWorkLocations(): WorkLocation[] {
+    return this.workLocations
+  }
 
   async quitBrowser(): Promise<void> {
     clearTimeout(this.closeTimer)

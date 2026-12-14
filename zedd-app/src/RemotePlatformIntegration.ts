@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron'
-import type { PlatformExportFormat, Task, TaskActivity } from 'zedd-platform'
+import type { PlatformExportFormat, Task, TaskActivity, WorkLocation } from 'zedd-platform'
 import type { PlatformOptions } from 'zedd-platform/out/src/model/platform.options.model'
 import {
   BROWSER_WORKER_CONNECT,
@@ -105,6 +105,10 @@ export class RemotePlatformIntegration {
 
   public exportTasks(data: PlatformExportFormat, submitTimesheets: boolean): Promise<void> {
     return this.call('exportTasks', [data, submitTimesheets])
+  }
+
+  public getWorkLocations(): Promise<WorkLocation[]> {
+    return this.call('getWorkLocations')
   }
 
   public quitBrowser(): Promise<void> {

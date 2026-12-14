@@ -3,7 +3,7 @@ import type { PlatformOptions } from 'zedd-platform/out/src/model/platform.optio
 export type BrowserWorkerPlatform = 'REPLICON' | 'OTT'
 
 export type BrowserWorkerMethod =
-  'importTasks' | 'importTaskActivities' | 'exportTasks' | 'quitBrowser'
+  'importTasks' | 'importTaskActivities' | 'exportTasks' | 'getWorkLocations' | 'quitBrowser'
 
 export interface BrowserWorkerRequest {
   id: number

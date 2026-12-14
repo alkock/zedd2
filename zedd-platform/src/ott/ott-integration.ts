@@ -1,4 +1,4 @@
-import { PlatformExportFormat, Task } from '../model'
+import { PlatformExportFormat, Task, WorkLocation } from '../model'
 import { PlatformOptions } from '../model/platform.options.model'
 import { WorkEntry } from '../model/work-entry.model'
 import {
@@ -9,7 +9,7 @@ import {
   OttTimeEntry,
   OttWorkLogData,
 } from './ott-work-log.model'
-import { OttWorkLocation } from './ott-work-location'
+import { findOttName, OttWorkLocation } from './ott-work-location'
 import { PlatformIntegration } from '../platform-integration'
 import { magicToken, getCurrentMonthDatePath, waitForSelector } from '../utils'
 import {
@@ -47,6 +47,15 @@ export class OTTIntegration extends PlatformIntegration {
 
   private getWorkLocation(): OttWorkLocation {
     if (this.resolvedLocation) return this.resolvedLocation
+    const defaultWorkLocation = this.options.defaultWorkLocation?.value as
+      OttWorkLocation | undefined
+    if (defaultWorkLocation) {
+      console.log(
+        '[OTT] no work location in the OTT time entries, using the default work location ' +
+          `from the settings: ${this.options.defaultWorkLocation!.label}`,
+      )
+      return defaultWorkLocation
+    }
     console.warn(
       '[OTT] keine Work Location aus den OTT-Zeiteinträgen gelesen – verwende ' +
         `FALLBACK (GERMANY: workLocationId=${OTTIntegration.FALLBACK_WORK_LOCATION_ID}, ` +
@@ -55,6 +64,85 @@ export class OTTIntegration extends PlatformIntegration {
     return {
       workLocationId: OTTIntegration.FALLBACK_WORK_LOCATION_ID,
       workPlaceId: OTTIntegration.FALLBACK_WORK_PLACE_ID,
+    }
+  }
+
+  /**
+   * OTT's time entries only hold the ids of the work location and the place of work; their names
+   * come from OTT's list of work locations. Without a name, the label shows the id.
+   */
+  private static toWorkLocation(location: OttWorkLocation, names: unknown): WorkLocation {
+    const { workLocationId, workPlaceId } = location
+    const locationName =
+      findOttName(names, workLocationId) ??
+      (workLocationId === OTTIntegration.FALLBACK_WORK_LOCATION_ID ? 'Germany' : undefined)
+    const placeName = findOttName(names, workPlaceId)
+    const label = [
+      locationName ?? `Work location ${workLocationId}`,
+      placeName ?? (locationName ? undefined : `place of work ${workPlaceId}`),
+    ]
+      .filter(Boolean)
+      .join(' – ')
+    return {
+      key: `${workLocationId}/${workPlaceId}`,
+      label,
+      value: { workLocationId, workPlaceId },
+    }
+  }
+
+  /**
+   * Remembers the distinct work locations of the user's time entries with their names, so the
+   * user can choose one of them as the default work location in the settings.
+   */
+  private async collectWorkLocations(
+    workLogData: OttWorkLogData,
+    usernameMagic: string,
+  ): Promise<void> {
+    const ids = new Map<string, OttWorkLocation>()
+    for (const { workLocationId, workPlaceId } of workLogData.timeEntries) {
+      if (
+        workLocationId == null ||
+        workLocationId <= 0 ||
+        workPlaceId == null ||
+        workPlaceId <= 0
+      ) {
+        continue
+      }
+      ids.set(`${workLocationId}/${workPlaceId}`, { workLocationId, workPlaceId })
+    }
+    if (ids.size === 0) return
+    const names = await this.fetchWorkLocationNames(usernameMagic)
+    this.workLocations = [...ids.values()].map((location) =>
+      OTTIntegration.toWorkLocation(location, names),
+    )
+  }
+
+  /**
+   * Loads OTT's list of work locations, which holds their names; undefined if that fails, as
+   * the names are only shown in the settings.
+   */
+  private async fetchWorkLocationNames(usernameMagic: string): Promise<unknown> {
+    const auth = this.authorizationHeader
+    if (!auth) return undefined
+    try {
+      const json = await this.withNavigationRetry(() =>
+        this.page.evaluate(
+          async ({ path, auth }) => {
+            const response = await fetch(path, {
+              headers: { authorization: auth },
+              credentials: 'include',
+            })
+            if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`)
+            return response.json()
+          },
+          { path: `/lean/wsr/protected/ott/getWorkLocations/${usernameMagic}`, auth },
+        ),
+      )
+      console.log('[OTT] work locations:', JSON.stringify(json).slice(0, 2000))
+      return json
+    } catch (e) {
+      console.warn('[OTT] could not load the names of the work locations', e)
+      return undefined
     }
   }
 
@@ -86,7 +174,9 @@ export class OTTIntegration extends PlatformIntegration {
     const user = await this.fetchUser()
     this.userId = user.id
     const currentMonthDatePath = getCurrentMonthDatePath()
-    const workLogData = await this.getWorkLogData(magicToken(user.login), currentMonthDatePath)
+    const usernameMagic = magicToken(user.login)
+    const workLogData = await this.getWorkLogData(usernameMagic, currentMonthDatePath)
+    await this.collectWorkLocations(workLogData, usernameMagic)
 
     const tasks = this.mapWorkLogDataToTasks(workLogData)
     notifyTasks && notifyTasks(tasks)
@@ -110,6 +200,7 @@ export class OTTIntegration extends PlatformIntegration {
     const usernameMagic = magicToken(user.login)
     const workLogData = await this.fetchWorkLog(usernameMagic, days)
 
+    await this.collectWorkLocations(workLogData, usernameMagic)
     this.resolveWorkLocationFromTimeEntries(workLogData)
 
     const maps = this.buildExportMaps(workLogData)

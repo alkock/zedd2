@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { addDays, format, parseISO } from 'date-fns'
-import { PlatformExportFormat } from '../model'
+import { PlatformExportFormat, WorkLocation } from '../model'
 import { WorkEntry } from '../model/work-entry.model'
 import { RepliconApi } from './replicon-api'
 
@@ -179,7 +179,7 @@ async function reopen(api: RepliconApi, timesheet: Timesheet) {
 
 interface ExtensionFieldValue {
   definition?: { uri?: string; displayText?: string; name?: string }
-  tag?: { uri?: string } | null
+  tag?: { uri?: string; displayText?: string; name?: string } | null
   textValue?: string | null
   numericValue?: number | null
 }
@@ -193,32 +193,71 @@ function workLocationFields(entry: { extensionFieldValues?: ExtensionFieldValue[
       (field) => field.definition?.uri && WORK_LOCATION.test(JSON.stringify(field.definition)),
     )
     .filter((field) => field.tag?.uri || field.textValue || field.numericValue != null)
-    .map((field) => ({
-      definition: { uri: field.definition!.uri },
-      ...(field.tag?.uri ? { tag: { uri: field.tag.uri } } : {}),
-      ...(field.textValue ? { textValue: field.textValue } : {}),
-      ...(field.numericValue != null ? { numericValue: field.numericValue } : {}),
-    }))
 }
 
-async function getWorkLocations(api: RepliconApi, userUri: string, days: string[]) {
+/**
+ * The work location of an entry as zedd writes it into a new entry, with a label for the settings.
+ */
+export function toWorkLocation(entry: {
+  extensionFieldValues?: ExtensionFieldValue[]
+}): WorkLocation | undefined {
+  const fields = workLocationFields(entry)
+  if (fields.length === 0) return undefined
+  const value = fields.map((field) => ({
+    definition: { uri: field.definition!.uri },
+    ...(field.tag?.uri ? { tag: { uri: field.tag.uri } } : {}),
+    ...(field.textValue ? { textValue: field.textValue } : {}),
+    ...(field.numericValue != null ? { numericValue: field.numericValue } : {}),
+  }))
+  const label = fields
+    .map(
+      (field) =>
+        field.tag?.displayText ||
+        field.tag?.name ||
+        field.textValue ||
+        (field.numericValue != null ? String(field.numericValue) : field.tag?.uri),
+    )
+    .join(' / ')
+  return { key: JSON.stringify(value), label, value }
+}
+
+/**
+ * Takes the work location of each day over from the user's entry of that day or the latest one
+ * before it; falls back to the default work location from the settings.
+ */
+async function getWorkLocations(
+  api: RepliconApi,
+  userUri: string,
+  days: string[],
+  defaultWorkLocation: WorkLocation | undefined,
+  onWorkLocations: (locations: WorkLocation[]) => void,
+) {
   const sorted = [...days].sort()
   const start = format(addDays(parseISO(sorted[0]), -WORK_LOCATION_LOOKBACK_DAYS), 'yyyy-MM-dd')
   const entries = (await getTimeEntries(api, userUri, start, sorted[sorted.length - 1]))
-    .filter((entry) => entry.entryDate && workLocationFields(entry).length > 0)
+    .filter((entry) => entry.entryDate && toWorkLocation(entry))
     .sort((a, b) => fromRepliconDate(a.entryDate!).localeCompare(fromRepliconDate(b.entryDate!)))
+  const found = new Map<string, WorkLocation>()
+  for (const entry of [...entries].reverse()) {
+    const location = toWorkLocation(entry)!
+    if (!found.has(location.key)) found.set(location.key, location)
+  }
+  onWorkLocations([...found.values()])
+
   const locations = new Map<string, unknown[]>()
   for (const day of sorted) {
     const entry =
       entries.find((e) => fromRepliconDate(e.entryDate!) === day) ??
       [...entries].reverse().find((e) => fromRepliconDate(e.entryDate!) < day)
-    if (!entry) {
+    const location = entry ? toWorkLocation(entry) : defaultWorkLocation
+    if (!location) {
       throw new Error(
-        `No work location found for ${day}. Please enter one entry with its work location by hand ` +
-          'in Replicon first; zedd takes the work location over from there.',
+        `No work location found for ${day}. Please choose a default work location in the ` +
+          'settings, or enter one entry with its work location by hand in Replicon first; zedd ' +
+          'takes the work location over from there.',
       )
     }
-    locations.set(day, workLocationFields(entry))
+    locations.set(day, location.value as unknown[])
   }
   return locations
 }
@@ -371,6 +410,8 @@ export async function exportViaApi(
   currentTimesheetUri: string,
   data: PlatformExportFormat,
   submitTimesheets: boolean,
+  defaultWorkLocation?: WorkLocation,
+  onWorkLocations: (locations: WorkLocation[]) => void = () => {},
 ): Promise<void> {
   const tenant = /urn:replicon-tenant:([^:]+):/.exec(currentTimesheetUri)![1]
   const userUri = await getTimesheetOwner(api, currentTimesheetUri)
@@ -404,7 +445,7 @@ export async function exportViaApi(
 
   const daysWithWork = Object.keys(data).filter((day) => data[day].some((w) => w.hours > 0))
   const workLocations = daysWithWork.length
-    ? await getWorkLocations(api, userUri, daysWithWork)
+    ? await getWorkLocations(api, userUri, daysWithWork, defaultWorkLocation, onWorkLocations)
     : new Map<string, unknown[]>()
 
   const days = Object.keys(data).sort()

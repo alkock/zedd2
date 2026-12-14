@@ -43,6 +43,8 @@ async function handle(
         request.args[0] as Parameters<PlatformIntegration['exportTasks']>[0],
         request.args[1] as boolean,
       )
+    case 'getWorkLocations':
+      return integration.getWorkLocations()
     case 'quitBrowser':
       return integration.quitBrowser()
   }

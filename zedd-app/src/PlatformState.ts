@@ -1,8 +1,8 @@
 import { format as formatDate, parseISO } from 'date-fns'
 import { promises as fsp } from 'fs'
-import { computed, makeObservable, observable } from 'mobx'
+import { computed, makeObservable, observable, toJS } from 'mobx'
 import * as path from 'path'
-import { PlatformExportFormat, PlatformType, Task, TaskActivity } from 'zedd-platform'
+import { PlatformExportFormat, PlatformType, Task, TaskActivity, WorkLocation } from 'zedd-platform'
 import { FILE_DATE_FORMAT, getLatestFileInDir, mkdirIfNotExists } from './util'
 import { PlatformOptions } from 'zedd-platform/out/src/model/platform.options.model'
 import { RemotePlatformIntegration } from './RemotePlatformIntegration'
@@ -22,6 +22,13 @@ export class PlatformState {
   public chromeHeadless: boolean = false
 
   public edgeProfileDir: string = ''
+
+  public defaultWorkLocation: Partial<Record<'REPLICON' | 'OTT', WorkLocation>> = {}
+
+  /**
+   * Called with the work locations a platform found in the user's entries during an import/export.
+   */
+  public onWorkLocations?: (platform: 'REPLICON' | 'OTT', locations: WorkLocation[]) => void
 
   @observable
   public error = ''
@@ -135,8 +142,15 @@ export class PlatformState {
     }
 
     this.integrationMap = {
-      REPLICON: new RemotePlatformIntegration('REPLICON', this.repliconLink, options),
-      OTT: new RemotePlatformIntegration('OTT', this.ottLink, options),
+      REPLICON: new RemotePlatformIntegration('REPLICON', this.repliconLink, {
+        ...options,
+        // toJS: the settings are observable proxies, which can't be sent to the browser process
+        defaultWorkLocation: toJS(this.defaultWorkLocation.REPLICON),
+      }),
+      OTT: new RemotePlatformIntegration('OTT', this.ottLink, {
+        ...options,
+        defaultWorkLocation: toJS(this.defaultWorkLocation.OTT),
+      }),
     }
   }
 
@@ -180,6 +194,7 @@ export class PlatformState {
 
       await this.platformIntegration.exportTasks(exportTasksForPlatform, submitTimesheets)
     } finally {
+      await this.reportWorkLocations(platform)
       await this.platformIntegration?.quitBrowser()
     }
   }
@@ -201,6 +216,7 @@ export class PlatformState {
         })
         const otherTasks = this._tasks.filter((task) => task.typ !== toImport)
         this._tasks = [...otherTasks, ...importedTasks]
+        await this.reportWorkLocations(toImport)
       }
 
       if (!notSave) {
@@ -249,6 +265,16 @@ export class PlatformState {
 
   public isValidTaskIntId(intId: number | undefined): boolean {
     return this.resolveTask(intId) !== undefined
+  }
+
+  private async reportWorkLocations(platform: PlatformType): Promise<void> {
+    if (platform !== 'REPLICON' && platform !== 'OTT') return
+    try {
+      const locations = await this.integrationMap[platform].getWorkLocations()
+      if (locations.length) this.onWorkLocations?.(platform, locations)
+    } catch (e) {
+      console.error('Could not read the work locations of ' + platform, e)
+    }
   }
 
   public async quitBrowsers(): Promise<void> {

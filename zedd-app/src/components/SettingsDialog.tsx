@@ -31,6 +31,27 @@ import { countries, federalStates } from '../holidays'
 
 const NUMBER_WIDTH = 160
 
+const WORK_LOCATION_TEXTS = {
+  REPLICON: {
+    name: 'Replicon',
+    help:
+      'zedd takes the work location of each day over from your latest Replicon entry of the ' +
+      'previous 8 weeks. Only if there is none, it uses this one. The list shows the work ' +
+      'locations of your Replicon entries and fills with the first export.',
+    none: 'None: the export stops if no work location is found',
+    empty: 'Export to Replicon once to choose one',
+  },
+  OTT: {
+    name: 'OTT',
+    help:
+      'zedd takes the work location over from your OTT entries of the exported period. Only if ' +
+      'there is none, it uses this one. The list shows the work locations of your OTT entries ' +
+      'and fills with the first import or export.',
+    none: 'None: Germany',
+    empty: 'Import from OTT once to choose one',
+  },
+} as const
+
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <Box component='section' sx={{ '&:not(:first-of-type)': { mt: 4 } }}>
     <Typography variant='overline' color='text.secondary' component='h3' sx={{ mb: 1 }}>
@@ -292,6 +313,31 @@ export const SettingsDialog = observer(
                 renderInput={(params) => <TextField {...params} placeholder='Choose activity' />}
               />
             </Row>
+            {(['REPLICON', 'OTT'] as const).map((platform) => {
+              const { name, help, none, empty } = WORK_LOCATION_TEXTS[platform]
+              const known = settings.knownWorkLocations[platform] ?? []
+              return (
+                <Row key={platform} label={`Default ${name} work location`} help={help}>
+                  <Autocomplete
+                    size='small'
+                    options={known}
+                    disabled={known.length === 0 && !settings.defaultWorkLocation[platform]}
+                    value={settings.defaultWorkLocation[platform] ?? null}
+                    getOptionLabel={(option) => option.label}
+                    isOptionEqualToValue={(option, value) => option.key === value.key}
+                    onChange={(_, location) => {
+                      settings.defaultWorkLocation = {
+                        ...settings.defaultWorkLocation,
+                        [platform]: location ?? undefined,
+                      }
+                    }}
+                    renderInput={(params) => (
+                      <TextField {...params} placeholder={known.length === 0 ? empty : none} />
+                    )}
+                  />
+                </Row>
+              )
+            })}
             <Row label='Open Edge in'>
               <ToggleButtonGroup
                 exclusive

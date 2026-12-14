@@ -1,6 +1,7 @@
 import { promises as fsp } from 'fs'
 import { makeObservable, observable } from 'mobx'
 import { custom, deserialize, raw, serializable, serialize } from 'serializr'
+import type { WorkLocation } from 'zedd-platform'
 
 export class ZeddSettings {
   constructor(fromFile?: string) {
@@ -20,6 +21,18 @@ export class ZeddSettings {
   }
 
   private fromFile: string
+
+  /**
+   * Adds the work locations a platform found to the known ones; a found label replaces the old one.
+   */
+  public addKnownWorkLocations(platform: 'REPLICON' | 'OTT', found: WorkLocation[]): void {
+    const known = new Map((this.knownWorkLocations[platform] ?? []).map((l) => [l.key, l]))
+    found.forEach((location) => known.set(location.key, location))
+    this.knownWorkLocations = {
+      ...this.knownWorkLocations,
+      [platform]: [...known.values()].sort((a, b) => a.label.localeCompare(b.label)),
+    }
+  }
 
   /**
    * regular worktimes. used for sick/holidays
@@ -115,6 +128,21 @@ export class ZeddSettings {
   @observable
   @serializable
   public timeFormat: 'hours' | 'bt' = 'hours'
+
+  /**
+   * Work location per platform, used for the export when zedd finds none in the user's entries.
+   */
+  @observable
+  @serializable(raw())
+  public defaultWorkLocation: Partial<Record<'REPLICON' | 'OTT', WorkLocation>> = {}
+
+  /**
+   * Work locations zedd found in the user's entries during imports/exports, per platform.
+   * updated automatically by the app
+   */
+  @observable
+  @serializable(raw())
+  public knownWorkLocations: Partial<Record<'REPLICON' | 'OTT', WorkLocation[]>> = {}
 
   @observable
   @serializable(raw())

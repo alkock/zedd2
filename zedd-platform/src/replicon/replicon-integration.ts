@@ -38,7 +38,14 @@ export class RepliconIntegration extends PlatformIntegration {
     if (!currentTimesheetUri) {
       throw new Error('Could not find the Replicon timesheet after the login.')
     }
-    await exportViaApi(new RepliconApi(this.page), currentTimesheetUri, data, submitTimesheets)
+    await exportViaApi(
+      new RepliconApi(this.page),
+      currentTimesheetUri,
+      data,
+      submitTimesheets,
+      this.options.defaultWorkLocation,
+      (locations) => (this.workLocations = locations),
+    )
   }
 
   /**
